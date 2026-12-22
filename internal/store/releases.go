@@ -1147,7 +1147,10 @@ func writeRelease(path string, r Release) error {
 
 func parseRelease(data []byte) Release {
 	r := Release{Status: StatusPlanned}
-	text := string(data)
+	// CRLF reads as LF, as it does for tickets and specs. A board checked out by
+	// Git for Windows arrives with CRLF line endings by default; without this the
+	// notes keep their \r and the next write mixes them with LF.
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
 	if strings.HasPrefix(text, "---") {
 		parts := strings.SplitN(text, "---", 3)
 		if len(parts) == 3 {

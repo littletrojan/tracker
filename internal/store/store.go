@@ -214,9 +214,10 @@ func (s *Store) resolveFeatureDir(slug string) (string, error) {
 func (s *Store) ListFeatures() ([]Feature, error) {
 	var out []Feature
 	for _, r := range s.roots {
-		entries, err := os.ReadDir(filepath.Join(r.Path, ".scratch"))
+		scratch := filepath.Join(r.Path, ".scratch")
+		entries, err := os.ReadDir(scratch)
 		if err != nil {
-			if os.IsNotExist(err) {
+			if notExist(scratch, err) {
 				continue
 			}
 			return nil, err
@@ -268,7 +269,7 @@ func (s *Store) listTicketsIn(dir, slug string) ([]Ticket, error) {
 	issues := filepath.Join(dir, "issues")
 	entries, err := os.ReadDir(issues)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if notExist(issues, err) {
 			// A proposed feature is a spec.md with no issues/ yet — an empty
 			// board, not a missing one. (A genuinely unknown slug is caught
 			// earlier, by resolveFeature.)

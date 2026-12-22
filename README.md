@@ -38,6 +38,23 @@ CGO_ENABLED=0 go build -o tracker .
 Open `http://127.0.0.1:8787`. A board directory starts empty; the server
 creates what it needs.
 
+## Windows
+
+The server builds and runs on Windows the same way, in PowerShell syntax:
+
+```powershell
+cd frontend; npm ci; npm run build; cd ..
+$env:CGO_ENABLED = "0"; go build -o tracker.exe .
+.\tracker.exe --workspaces "mine=C:\path\to\board" --addr 127.0.0.1:8787
+```
+
+**Sharing a board between Linux and Windows.** Give the board's git repository a
+`.gitattributes` with `* text=auto eol=lf`. Without it Git for Windows checks the
+files out with CRLF: the tracker reads them correctly and writes LF back, so every
+write shows up as a line-ending change. Attachment names that Windows cannot hold
+are refused at upload on every platform, so a board written on Linux always checks
+out on Windows.
+
 ## The shape of a board
 
 ```

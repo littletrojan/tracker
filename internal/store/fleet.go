@@ -112,7 +112,7 @@ func (s *Store) Fleet(ws string) (FleetSnapshot, error) {
 		return FleetSnapshot{}, err
 	}
 	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
+	if notExist(path, err) {
 		return FleetSnapshot{Present: false}, nil
 	}
 	if err != nil {

@@ -581,6 +581,16 @@ number. A file you picked keeps its name, and a 409 tells you to rename it: name
 ticket bodies, so the board never renames silently. The read-only mirror refuses every upload
 by method, before routing, and hides the control.
 
+**A name must hold on every filesystem** (since 2026-12-22). A board travels between Linux and
+Windows by git, and Windows refuses names Linux accepts, so one such file stops the whole board
+checking out there. An upload whose name contains `< > : " | ? *` or a control character, or
+ends in a dot or a space, is refused with **400** and a message naming the character — on every
+platform, and never repaired, for the same reason as the 409: names are cited. A `:` is the
+dangerous one: NTFS reads `a:b` as a hidden stream on a file named `a`. A file already on a board
+keeps working wherever its filesystem can hold it; asking for such a name on Windows answers 404,
+not 500. **`rel_path` is slash-separated on every OS**, because a ticket body links to it from
+any machine.
+
 **The mirror carries attachments.** `push-mirror.sh` stages all of `.scratch/` and excludes only
 key material, so customer screenshots reach 203.0.113.5 and render there. alice's decision,
 2026-11-30, on the same reasoning as the fleet snapshot shipping with customer org names: it is
@@ -902,6 +912,11 @@ backticks or a fenced block is safe, and so is a spaced comparison like `a < b`.
 If a ticket file is ever written without frontmatter but with a bare `Status:` line near the
 top (the stock mattpocock convention), the backend tolerates it on read and normalizes it into
 frontmatter on the next write. Prefer the frontmatter form above.
+
+**Line endings.** Tickets, specs, releases and minutes read CRLF as LF, and every write is LF.
+Git for Windows checks a board out with CRLF unless told otherwise, so a board synced through git
+should carry `* text=auto eol=lf` in its `.gitattributes`: Windows checkouts then stay LF, and a
+write is never a line-ending diff.
 
 ## Meeting minutes
 

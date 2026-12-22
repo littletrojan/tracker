@@ -106,8 +106,9 @@ func (s *Store) FieldsIndex(ws string) (FieldsIndex, error) {
 	if err != nil {
 		return FieldsIndex{}, err
 	}
-	entries, err := os.ReadDir(filepath.Join(dir, "lines"))
-	if os.IsNotExist(err) {
+	linesDir := filepath.Join(dir, "lines")
+	entries, err := os.ReadDir(linesDir)
+	if notExist(linesDir, err) {
 		return FieldsIndex{Present: false, Lines: []FieldsLineRef{}}, nil
 	}
 	if err != nil {
@@ -155,7 +156,7 @@ func (s *Store) Fields(ws, line string) (FieldsLine, error) {
 	}
 	path := filepath.Join(dir, "lines", line+".json")
 	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
+	if notExist(path, err) {
 		return FieldsLine{Present: false, Line: line}, nil
 	}
 	if err != nil {
@@ -191,8 +192,9 @@ func (s *Store) Fields(ws, line string) (FieldsLine, error) {
 // fieldNotes reads the hand-written origins. Absent is normal and silent: a line
 // with no notes still has every field, each reading "origin not recorded".
 func (s *Store) fieldNotes(dir string) (json.RawMessage, error) {
-	data, err := os.ReadFile(filepath.Join(dir, "notes.json"))
-	if os.IsNotExist(err) {
+	path := filepath.Join(dir, "notes.json")
+	data, err := os.ReadFile(path)
+	if notExist(path, err) {
 		return nil, nil
 	}
 	if err != nil {
@@ -211,8 +213,9 @@ func (s *Store) fieldNotes(dir string) (json.RawMessage, error) {
 // not there, and the answer is Checked false — "rule use not checked" rather than a
 // silent zero.
 func (s *Store) fieldRuleUse(dir string) (FieldsRuleUse, error) {
-	data, err := os.ReadFile(filepath.Join(dir, "ops-rule-usage.json"))
-	if os.IsNotExist(err) {
+	path := filepath.Join(dir, "ops-rule-usage.json")
+	data, err := os.ReadFile(path)
+	if notExist(path, err) {
 		return FieldsRuleUse{Checked: false}, nil
 	}
 	if err != nil {

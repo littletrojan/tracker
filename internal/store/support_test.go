@@ -484,12 +484,15 @@ func TestSupportUnreadableFileIsAProblemNotAbsence(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, ".scratch", ".releases", "agent-3.x@3.3.0.6.support.json")
-	if err := os.Chmod(path, 0o000); err != nil {
-		t.Skip("cannot make the file unreadable here")
+	// A directory where the file belongs: reading it fails, with an error that
+	// is not "does not exist", on every platform and as any user. Permission
+	// bits were the old way to fail this read, and they prove nothing on
+	// Windows or as root.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
 	}
-	defer os.Chmod(path, 0o644)
-	if os.Geteuid() == 0 {
-		t.Skip("running as root — permissions prove nothing")
+	if err := os.Mkdir(path, 0o755); err != nil {
+		t.Fatal(err)
 	}
 
 	m, err := s.Support("w", "agent-3.x", "3.3.0.6")
@@ -505,18 +508,21 @@ func TestSupportUnreadableFileIsAProblemNotAbsence(t *testing.T) {
 // sidecar is inherited by the next release of that version, with its product and
 // version matching, so it reads as verified with nothing to suggest otherwise.
 func TestDeleteReleaseFailsRatherThanOrphanTheSidecar(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("running as root — permissions prove nothing")
-	}
 	s, root := supportFixture(t)
 	if _, err := s.SetSupport("w", "agent-3.x", "3.3.0.6", seedRows()); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(root, ".scratch", ".releases")
-	if err := os.Chmod(dir, 0o555); err != nil { // no unlink in this directory
-		t.Skip("cannot make the directory read-only here")
+	// Make the sidecar impossible to remove: a non-empty directory under its
+	// name, which os.Remove refuses on every platform. A read-only directory
+	// stops unlink only on Unix, and only for a user who is not root.
+	sidecar := filepath.Join(dir, "agent-3.x@3.3.0.6.support.json")
+	if err := os.Remove(sidecar); err != nil {
+		t.Fatal(err)
 	}
-	defer os.Chmod(dir, 0o755)
+	if err := os.MkdirAll(filepath.Join(sidecar, "keep"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := s.DeleteRelease("w", "agent-3.x", "3.3.0.6"); err == nil {
 		t.Fatal("DeleteRelease reported success while the sidecar survived")

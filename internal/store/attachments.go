@@ -17,6 +17,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -74,7 +75,11 @@ func safeAttachmentName(name string) (string, error) {
 			return "", fmt.Errorf("%w: attachment name %q traverses", ErrInvalid, name)
 		}
 	}
-	n = filepath.Base(n) // drops any remaining directory component
+	// Drops any remaining directory component. path.Base, not filepath.Base,
+	// so a name means the same on every OS: on Windows filepath.Base reads
+	// "a:b.png" as drive a: and quietly answers "b.png". Backslashes are
+	// already slashes by now, so nothing is lost on Windows either.
+	n = path.Base(n)
 	if n == "" || n == "." || n == ".." || strings.HasPrefix(n, ".") {
 		return "", fmt.Errorf("%w: attachment name %q", ErrInvalid, name)
 	}
@@ -85,6 +90,47 @@ func safeAttachmentName(name string) (string, error) {
 		return "", fmt.Errorf("%w: attachment name too long", ErrInvalid)
 	}
 	return n, nil
+}
+
+// portableNameProblem says why a safe attachment name cannot be stored on
+// every filesystem a board travels to, or returns "" when it can.
+//
+// A board directory is synced between machines by git, and Windows refuses
+// names that Linux accepts. One such file written on Linux and the board no
+// longer checks out on Windows; written on Windows, the upload fails outright,
+// or — for a ':' — succeeds wrongly, because NTFS reads "a:b" as an alternate
+// data stream named b on a file named a, which then lists as an empty "a".
+// Windows also drops a trailing dot or space, so the file would sit under a
+// different name than the one a ticket body cites.
+//
+// The answer is a refusal, not a repair: names are cited in ticket bodies, so
+// the board never renames silently (see CreateAttachment). It holds on every
+// platform, because the point is the board, not the machine that wrote it.
+// Reading is unaffected: a file stored before this check keeps working where
+// its filesystem can hold it.
+func portableNameProblem(n string) string {
+	var bad []string
+	seen := map[rune]bool{}
+	for _, r := range n {
+		if seen[r] {
+			continue
+		}
+		switch {
+		case r < 0x20:
+			seen[r] = true
+			bad = append(bad, "a control character")
+		case strings.ContainsRune(`<>:"|?*`, r):
+			seen[r] = true
+			bad = append(bad, fmt.Sprintf("'%c'", r))
+		}
+	}
+	if len(bad) > 0 {
+		return "contains " + strings.Join(bad, ", ") + ", which Windows does not allow in a file name"
+	}
+	if strings.HasSuffix(n, ".") || strings.HasSuffix(n, " ") {
+		return "ends in a dot or a space, which Windows drops from a file name"
+	}
+	return ""
 }
 
 // attachmentDir returns the directory for one ticket's attachments, verifying
@@ -162,6 +208,9 @@ func (s *Store) saveAttachment(slug, ticketID, name string, r io.Reader, maxByte
 	safe, err := safeAttachmentName(name)
 	if err != nil {
 		return Attachment{}, err
+	}
+	if why := portableNameProblem(safe); why != "" {
+		return Attachment{}, fmt.Errorf("%w: attachment name %q %s — rename the file", ErrInvalid, safe, why)
 	}
 	dir, err := s.attachmentDir(slug, ticketID)
 	if err != nil {
@@ -245,7 +294,7 @@ func (s *Store) ListAttachments(slug, ticketID string) ([]Attachment, error) {
 		return nil, err
 	}
 	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
+	if notExist(dir, err) {
 		return []Attachment{}, nil // a ticket with no attachments is not an error
 	}
 	if err != nil {
@@ -280,8 +329,12 @@ func (s *Store) OpenAttachment(slug, ticketID, name string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.Open(filepath.Join(dir, safe))
-	if os.IsNotExist(err) {
+	path := filepath.Join(dir, safe)
+	f, err := os.Open(path)
+	// A name that fails portableNameProblem cannot be on disk on Windows, and
+	// opening one there fails as a syntax error rather than "not found"; it is
+	// still a request for a file that is not here, not a server failure.
+	if err != nil && (notExist(path, err) || portableNameProblem(safe) != "") {
 		return nil, fmt.Errorf("attachment %q: %w", name, ErrNotFound)
 	}
 	return f, err
@@ -300,7 +353,10 @@ func (s *Store) describeAttachment(slug, full string, fi os.FileInfo) (Attachmen
 		Name:     fi.Name(),
 		Size:     fi.Size(),
 		Modified: fi.ModTime().UTC().Format(time.RFC3339),
-		RelPath:  rel,
+		// Forward slashes on every OS. A ticket body links to this path and
+		// travels to other machines; filepath.Rel answers with backslashes on
+		// Windows, which is a broken link everywhere else.
+		RelPath: filepath.ToSlash(rel),
 	}
 	describePreview(&a, full)
 	return a, nil

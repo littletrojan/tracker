@@ -346,7 +346,7 @@ func readSupportLocked(path, product, version string) SupportMatrix {
 
 	data, readErr := os.ReadFile(path)
 	if readErr != nil {
-		if !os.IsNotExist(readErr) {
+		if !notExist(path, readErr) {
 			// A permission or I/O error is NOT absence. Reporting it as "nothing
 			// recorded" would hide a matrix that exists behind a message saying
 			// nobody has filled one in.

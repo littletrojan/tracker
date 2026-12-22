@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -238,20 +239,22 @@ func TestWebPRendersInlineButHasNoThumb(t *testing.T) {
 
 // A quote in a filename used to break the header it was interpolated into.
 func TestDispositionSurvivesAQuoteInTheName(t *testing.T) {
-	srv, _ := newTestServer(t)
-	put(t, srv, "sh%22ot.png", samplePNG(t, 20, 20))
-	var list []store.Attachment
-	json.NewDecoder(get(t, srv, attBase).Body).Decode(&list)
-	var name string
-	for _, a := range list {
-		if strings.Contains(a.Name, `"`) {
-			name = a.Name
-		}
+	// Uploads refuse a quote now (it cannot be a file name on Windows), but a
+	// board written before that may hold one, and serving it must still produce
+	// a well-formed header. So the file is put on disk directly, as it would
+	// arrive from such a board.
+	if runtime.GOOS == "windows" {
+		t.Skip(`Windows cannot hold a file named sh"ot.png; only a board written elsewhere has one`)
 	}
-	if name == "" {
-		t.Skip("the store rejected the name, so there is nothing to serve")
+	srv, root := newTestServer(t)
+	dir := filepath.Join(root, ".scratch", "demo", "attachments", "01")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
 	}
-	res := get(t, srv, attBase+"/"+strings.ReplaceAll(name, `"`, "%22"))
+	if err := os.WriteFile(filepath.Join(dir, `sh"ot.png`), samplePNG(t, 20, 20), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res := get(t, srv, attBase+"/sh%22ot.png")
 	cd := res.Header.Get("Content-Disposition")
 	if !strings.HasPrefix(cd, "attachment") || !strings.Contains(cd, `\"`) {
 		t.Errorf("Content-Disposition = %q, want the quote escaped", cd)
@@ -435,5 +438,31 @@ func TestUploadOfAnExistingNameIs409AndKeepsTheOriginal(t *testing.T) {
 	got, _ := os.ReadFile(filepath.Join(root, ".scratch", "demo", "attachments", "01", "shot-2.png"))
 	if string(got) != "customer screenshot" {
 		t.Fatalf("the original was replaced: %q", got)
+	}
+}
+
+func TestUploadRefusesANameWindowsCannotHold(t *testing.T) {
+	srv, _ := newTestServer(t)
+	req, _ := http.NewRequest("POST", srv.URL+attBase+"?name=a%3Ab.png", bytes.NewReader([]byte("x")))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("upload a:b.png: %d %s, want 400", res.StatusCode, body)
+	}
+	if !strings.Contains(string(body), "Windows") || !strings.Contains(string(body), "rename the file") {
+		t.Errorf("the refusal should say why and what to do: %s", body)
+	}
+	var list []store.Attachment
+	json.NewDecoder(get(t, srv, attBase).Body).Decode(&list)
+	if len(list) != 0 {
+		t.Errorf("a refused upload left a file: %v", list)
+	}
+	// Asking for that name is a request for a file that is not here: 404, never 500.
+	if got := get(t, srv, attBase+"/a%3Ab.png").StatusCode; got != http.StatusNotFound {
+		t.Errorf("GET a:b.png = %d, want 404", got)
 	}
 }

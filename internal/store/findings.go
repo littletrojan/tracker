@@ -293,7 +293,7 @@ func readFindings(path, id string) (FindingSet, error) {
 	fs := FindingSet{Schema: findingSchema, Ticket: id, Reviews: []ReviewRef{}, Findings: []Finding{}}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if notExist(path, err) {
 			return fs, nil
 		}
 		return fs, err

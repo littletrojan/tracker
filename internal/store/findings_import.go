@@ -303,7 +303,7 @@ func (s *Store) releasedKeys(ws string) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := os.ReadDir(dir); err != nil && !os.IsNotExist(err) {
+	if _, err := os.ReadDir(dir); err != nil && !notExist(dir, err) {
 		return nil, fmt.Errorf("reading %s: %w", dir, err)
 	}
 	rels, err := s.Releases(ws)

@@ -56,6 +56,11 @@ catches this.
 **Server-side enforcement only.** The API is reachable directly, so a
 frontend-only check is not a check.
 
+**Absence is `notExist`, never bare `os.IsNotExist`.** On Windows a file
+sitting where a directory belongs reads as "path not found", which
+`os.IsNotExist` accepts — so a broken board would read as an empty one.
+`notExist(path, err)` in `internal/store` confirms against the disk.
+
 ## Never fabricate a verdict
 
 A gate set to `pass` that nobody performed is a false record. **Set a gate only

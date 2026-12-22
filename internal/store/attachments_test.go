@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -38,7 +39,8 @@ func TestSaveAndListAttachment(t *testing.T) {
 		t.Fatalf("metadata wrong: %+v", a)
 	}
 	// The path must be inside the board tree, so the board's backup carries it.
-	if !strings.HasPrefix(a.RelPath, filepath.Join(".scratch", slug, "attachments")) {
+	// RelPath is slash-separated on every OS, hence path.Join.
+	if !strings.HasPrefix(a.RelPath, path.Join(".scratch", slug, "attachments")) {
 		t.Fatalf("attachment stored outside .scratch: %q", a.RelPath)
 	}
 
@@ -200,13 +202,7 @@ func TestSaveAttachmentIsAsReadableAsATicketFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fi, err := os.Stat(filepath.Join(root, a.RelPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := fi.Mode().Perm(); got != 0o644 {
-		t.Errorf("attachment mode = %o, want 644 to match the ticket files beside it", got)
-	}
+	assertBoardFileMode(t, filepath.Join(root, a.RelPath), "attachment")
 }
 
 // F26-04: an upload from outside must never replace what is on the ticket.
@@ -312,7 +308,5 @@ func TestCreateAttachmentFallsBackWhenHardLinksAreUnsupported(t *testing.T) {
 	if len(ents) != 1 {
 		t.Fatalf("fallback left temp files behind: %v", ents)
 	}
-	if fi, _ := os.Stat(filepath.Join(dir, "shot-1.png")); fi.Mode().Perm() != 0o644 {
-		t.Fatalf("fallback file mode %v, want 0644 like every other file", fi.Mode().Perm())
-	}
+	assertBoardFileMode(t, filepath.Join(dir, "shot-1.png"), "fallback file")
 }

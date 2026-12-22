@@ -1,0 +1,6 @@
+# LF on every checkout, Windows included. Git for Windows otherwise converts
+# text files to CRLF, and then gofmt flags every Go file and the frontmatter
+# fixtures stop being byte-identical to what the store writes.
+* text=auto eol=lf
+
+*.woff2 binary

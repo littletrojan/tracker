@@ -1,5 +1,6 @@
 # Build output
 /tracker
+/tracker.exe
 /dist/
 frontend/node_modules/
 frontend/out/

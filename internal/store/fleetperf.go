@@ -197,7 +197,7 @@ func (s *Store) FleetPerf(ws string) (FleetPerf, error) {
 	}
 	path := filepath.Join(dir, "perf.json")
 	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
+	if notExist(path, err) {
 		return FleetPerf{Present: false, Groups: []FleetPerfGroup{},
 			HistoryDates: []string{}, History: []FleetPerfCapture{}}, nil
 	}
