@@ -19,10 +19,10 @@ func TestReleaseRowCarriesTheTicketsTags(t *testing.T) {
 		Status: StatusPlanned, Date: "2026-11-17"}); err != nil {
 		t.Fatal(err)
 	}
-	f, _ := s.CreateFeature("w", "backlog", "")
+	f, _ := s.CreateFeature("w", "backlog", "", "tester")
 
-	tagged, _ := s.Create(f.Slug, "org 694 audit loss", "needs-triage", "high")
-	bare, _ := s.Create(f.Slug, "org 745 sensor CPU", "needs-triage", "high")
+	tagged, _ := s.Create(f.Slug, "org 694 audit loss", "needs-triage", "high", "tester")
+	bare, _ := s.Create(f.Slug, "org 745 sensor CPU", "needs-triage", "high", "tester")
 
 	rels := []string{"support@2026.11"}
 	tags := []string{"portal:84", "org-7", "support", "from-portal"}

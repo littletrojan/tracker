@@ -222,14 +222,14 @@ func TestReleasesView_carriesPriorityAndPhases(t *testing.T) {
 	s.SetProducts("w", []Product{{ID: "build-box", Label: "build-box"}})
 	s.CreateRelease("w", Release{Product: "build-box", Version: "2026.11", Status: "planned", Date: "2026-11-13"})
 
-	f, _ := s.CreateFeature("w", "Build machine", "")
+	f, _ := s.CreateFeature("w", "Build machine", "", "tester")
 	rels := []string{"build-box@2026.11"}
 	ids := map[string]string{}
 	for _, spec := range []struct{ title, priority string }{
 		{"correctness A", "medium"}, // created first, lower severity
 		{"security J", "high"},
 	} {
-		tk, err := s.Create(f.Slug, spec.title, "ready-for-agent", spec.priority)
+		tk, err := s.Create(f.Slug, spec.title, "ready-for-agent", spec.priority, "tester")
 		if err != nil {
 			t.Fatalf("Create: %v", err)
 		}
@@ -382,7 +382,7 @@ func TestReleasesView_unreadableFindingsAreUnknownNotClean(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := New([]Root{{Name: "ws", Path: root}})
-	tk, err := st.Create(slug, "a ticket", "ready-for-agent", "high")
+	tk, err := st.Create(slug, "a ticket", "ready-for-agent", "high", "tester")
 	if err != nil {
 		t.Fatal(err)
 	}

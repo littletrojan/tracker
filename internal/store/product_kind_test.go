@@ -87,11 +87,11 @@ func casesFixture(t *testing.T) (*Store, string, []Ticket) {
 			t.Fatal(err)
 		}
 	}
-	f, _ := s.CreateFeature("w", "backlog", "")
+	f, _ := s.CreateFeature("w", "backlog", "", "tester")
 	rels := []string{"support@2026.09"}
 	var ts []Ticket
 	for _, title := range []string{"org 694 audit loss", "org 745 sensor CPU"} {
-		tk, err := s.Create(f.Slug, title, "needs-triage", "high")
+		tk, err := s.Create(f.Slug, title, "needs-triage", "high", "tester")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -187,7 +187,7 @@ func TestSoftwareLineStillRefusesADeliveredRelease(t *testing.T) {
 	closed := StatusClosed
 
 	rels := []string{"agent-3.x@3.3.0.6"}
-	tk, err := s.Create(slug, "ship the thing", "needs-triage", "high")
+	tk, err := s.Create(slug, "ship the thing", "needs-triage", "high", "tester")
 	if err != nil {
 		t.Fatal(err)
 	}

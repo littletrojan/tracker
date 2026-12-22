@@ -2,8 +2,8 @@ package server
 
 // Who may talk to the board from a BROWSER (F27-01).
 //
-// The board has no login, deliberately: it is reached by people on the network
-// and by our own tools. Until 2026-12-01 it also answered every origin with
+// The board has no login unless started with -users (auth.go, 2026-12-22): it is
+// reached by people on the network and by our own tools. Until 2026-12-01 it also answered every origin with
 // `Access-Control-Allow-Origin: *` and allowed every write method, which added a
 // third audience nobody chose — any web page open in a browser on a machine that
 // can reach it. Such a page could read the board (customer names, cases), write

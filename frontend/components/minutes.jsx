@@ -44,7 +44,7 @@ function Badges({ m }) {
         {visibilityLabel(m.visibility)}
       </span>
       <span className={`mi-conf ${ok ? "mi-conf-ok" : "mi-conf-no"}`}
-        title={ok ? "Alice has read this and confirmed it reflects the meeting."
+        title={ok ? "Someone has read this and confirmed it reflects the meeting."
           : "Nobody has checked this against the meeting yet. It is an AI summary."}>
         {ok ? "Reviewed" : "Not reviewed"}
       </span>

@@ -1,4 +1,4 @@
-// "What is waiting on Alice?" — the rules behind the task-queue page.
+// "What is waiting on a person?" — the rules behind the task-queue page.
 //
 // Pure, so Node's own test runner checks them (queue.test.mjs) and so the
 // page cannot quietly disagree with the board: every section states its rule
@@ -31,7 +31,7 @@ export const SECTIONS = [
   },
   {
     id: "waiting",
-    label: "Waiting on Alice",
+    label: "Waiting on a person",
     rule: "status: ready-for-human",
     test: (t) => t.status === "ready-for-human",
   },

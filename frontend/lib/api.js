@@ -11,12 +11,31 @@ export class ConflictError extends Error {
   }
 }
 
+// The signed-in account, when the board has sign-in (null otherwise). Set by the
+// sign-in gate in pages/index.jsx; read by forms that would otherwise ask "who",
+// because with sign-in the server signs a write with the account and ignores
+// any name a form sends.
+let session = null;
+export const setSession = (user) => { session = user || null; };
+export const currentUser = () => session;
+
+// A 401 means the session ended (expired, signed out elsewhere, password
+// reset). Every request funnels through here, so this is the one place that
+// tells the page to show the sign-in form again.
+export const SIGNED_OUT_EVENT = "tracker:signed-out";
+function noteStatus(res) {
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT));
+  }
+}
+
 async function req(method, path, body) {
   const res = await fetch(BASE + path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+  noteStatus(res);
   if (res.status === 409) {
     const data = await res.json().catch(() => ({}));
     throw new ConflictError(data.current);
@@ -37,6 +56,10 @@ async function req(method, path, body) {
 
 export const api = {
   config: () => req("GET", "/api/config"),
+  // Sign-in (only on a board started with -users).
+  signin: (name, password) => req("POST", "/api/signin", { name, password }),
+  signout: () => req("POST", "/api/signout"),
+  changePassword: (current, next) => req("POST", "/api/account/password", { current, next }),
   workspaces: () => req("GET", "/api/workspaces"),
   columns: (ws) => req("GET", `/api/columns?workspace=${encodeURIComponent(ws)}`),
   setColumns: (ws, columns) => req("PUT", `/api/columns?workspace=${encodeURIComponent(ws)}`, { columns }),
@@ -77,6 +100,7 @@ export const api = {
       headers: { "Content-Type": "application/octet-stream" },
       body: file,
     });
+    noteStatus(res);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       // 409: the name is taken and nothing was written (F26-04). A typed error,

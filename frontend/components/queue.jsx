@@ -1,5 +1,4 @@
-// Alice's task queue — "what is waiting on Alice", across the whole
-// workspace.
+// The task queue — "what is waiting on a person", across the whole workspace.
 //
 // The board answers "where is the work in THIS feature". Nothing answered the
 // question people actually open the tracker with, so the answer lived in a
@@ -11,11 +10,13 @@
 // eight — severity first, then the oldest, because age is the only signal
 // here that gets worse on its own — and says how many more there are.
 //
-// THIS PAGE MUST NOT GROW AUTHENTICATION OR USER ACCOUNTS. The board has no
-// login, and adding one for a single page would be the thin end of it. Every
-// section here is defined by a FIELD on the ticket, and the rule that selects
-// it is printed next to its name, so any count can be checked by hand against
-// the board. If you want per-user queues, add a field, not a user table.
+// EVERY SECTION IS A FIELD ON THE TICKET, never who is looking. Sign-in arrived
+// on 2026-12-22 (internal/server/auth.go) for boards served on an intranet; it
+// decides who may read and write and who is the author of a write. It does NOT
+// decide what this page lists: the rule that selects each section is printed
+// next to its name, so any count can be checked by hand against the board, and
+// that stops being true the moment a section depends on the reader. Per-person
+// queues need a field on the ticket naming the person, not the account table.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { buildQueue, groupByRelease } from "../lib/queue";
@@ -76,7 +77,7 @@ export default function QueuePage({ workspace, features = [], columns = [], onOp
   return (
     <div className="queue">
       <div className="q-head">
-        <h2>My task queue</h2>
+        <h2>Task queue</h2>
         <span className="rv-dim">
           {liveCount} open ticket{liveCount === 1 ? "" : "s"} in <b>{workspace}</b> ·
           every section says the rule it uses, so a count can be checked against the board

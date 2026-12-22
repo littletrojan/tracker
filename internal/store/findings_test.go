@@ -17,7 +17,7 @@ func findingsFixture(t *testing.T) (*Store, string, string) {
 		t.Fatal(err)
 	}
 	st := New([]Root{{Name: "ws", Path: root}})
-	tk, err := st.Create(slug, "a ticket under review", "ready-for-agent", "high")
+	tk, err := st.Create(slug, "a ticket under review", "ready-for-agent", "high", "tester")
 	if err != nil {
 		t.Fatal(err)
 	}

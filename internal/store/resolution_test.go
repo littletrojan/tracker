@@ -57,11 +57,11 @@ func riskFixture(t *testing.T) (*Store, string, []Ticket) {
 	if _, err := s.CreateRelease("w", Release{Product: "rules", Version: "2026.11", Status: "planned", Date: "2026-11-14"}); err != nil {
 		t.Fatal(err)
 	}
-	f, _ := s.CreateFeature("w", "backlog", "")
+	f, _ := s.CreateFeature("w", "backlog", "", "tester")
 	rels := []string{"rules@2026.11"}
 	var ts []Ticket
 	for _, title := range []string{"rule A", "rule B"} {
-		tk, err := s.Create(f.Slug, title, "ready-for-human", "high")
+		tk, err := s.Create(f.Slug, title, "ready-for-human", "high", "tester")
 		if err != nil {
 			t.Fatal(err)
 		}

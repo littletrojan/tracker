@@ -20,7 +20,7 @@ func newTestFeature(t *testing.T, s *Store, root string) (slug, ticketID string)
 	if err := os.MkdirAll(filepath.Join(root, ".scratch", slug, "issues"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	tk, err := s.Create(slug, "a ticket", "needs-triage", "medium")
+	tk, err := s.Create(slug, "a ticket", "needs-triage", "medium", "tester")
 	if err != nil {
 		t.Fatalf("Create ticket: %v", err)
 	}

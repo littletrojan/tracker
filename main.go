@@ -1,6 +1,9 @@
-// Command tracker is a local, single-user issue-tracker: a graphical board over
-// .scratch/ markdown tickets. It serves a REST API and the embedded static
-// frontend from one binary, spanning one or more workspace roots.
+// Command tracker is an issue tracker: a graphical board over .scratch/ markdown
+// tickets. It serves a REST API and the embedded static frontend from one binary,
+// spanning one or more workspace roots.
+//
+// On a workstation it needs no login. Served to a network with -users, it signs
+// people in (internal/server/auth.go); `tracker users` manages the accounts.
 package main
 
 import (
@@ -9,10 +12,12 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"tracker/internal/server"
 	"tracker/internal/store"
@@ -22,6 +27,10 @@ import (
 var frontendFS embed.FS
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "users" {
+		os.Exit(runUsers(os.Args[2:], os.Stdout, os.Stderr))
+	}
+
 	// --workspaces is a comma-separated list of roots. Each entry is either
 	// "name=path" or a bare "path" (name defaults to the dir's base name).
 	// Example: --workspaces "tracker=.,example=/path/to/another-board"
@@ -49,6 +58,20 @@ func main() {
 		"with -gate-report -apply: also write the gate on tickets whose code has already shipped "+
 			"(held back by default — an imported finding with no fix record reads as open, which on "+
 			"shipped work is a question for a human, not a verdict)")
+	// Serving to a network (added 2026-12-22). See README, "Serving a board on
+	// an intranet".
+	usersPath := flag.String("users", "",
+		"turn sign-in on, with the accounts in this file (manage it with `tracker users`); "+
+			"keep it outside every board")
+	activityLog := flag.String("activity-log", "",
+		"append sign-ins and every write request to this file (default with -users: activity.log beside the account file)")
+	sessionDays := flag.Int("session-days", 7, "with -users: how long a sign-in lasts")
+	tlsCert := flag.String("tls-cert", "", "serve HTTPS with this certificate (PEM); needs -tls-key")
+	tlsKey := flag.String("tls-key", "", "the private key for -tls-cert (PEM)")
+	allowPlainHTTP := flag.Bool("allow-plain-http", false,
+		"with -users on a network address: serve sign-in without HTTPS anyway (passwords cross the network readable)")
+	operator := flag.String("user", "",
+		"without -users: the author of what this board writes when a request does not say (default: the OS account)")
 	flag.Parse()
 
 	roots, err := parseWorkspaces(*workspaces)
@@ -92,15 +115,95 @@ func main() {
 		Origins: splitList(*allowOrigin),
 		Hosts:   splitList(*allowHost),
 	})
+	if *operator != "" {
+		h = h.WithOperator(*operator)
+	}
+
+	useTLS := *tlsCert != "" || *tlsKey != ""
+	if useTLS && (*tlsCert == "" || *tlsKey == "") {
+		log.Fatal("tracker: -tls-cert and -tls-key go together")
+	}
+	onNetwork := !isLoopbackAddr(*addr)
+
+	if *usersPath != "" {
+		accounts, err := store.OpenAccounts(*usersPath)
+		if err != nil {
+			log.Fatalf("tracker: %v\n  create it with: tracker users add <name> -users %s", err, *usersPath)
+		}
+		list, err := accounts.List()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if len(list) == 0 {
+			log.Fatalf("tracker: %s has no accounts, so nobody could sign in\n  add one with: tracker users add <name> -users %s",
+				accounts.Path(), *usersPath)
+		}
+		// A password sent over plain HTTP on a network can be read by anyone on
+		// the path. Refuse rather than warn: a warning in a service log is read
+		// after the fact, if at all.
+		if onNetwork && !useTLS && !*allowPlainHTTP {
+			log.Fatalf("tracker: sign-in on %s without HTTPS would send passwords readable on the network.\n"+
+				"  give -tls-cert and -tls-key (see README, \"Serving a board on an intranet\"),\n"+
+				"  or -allow-plain-http if you accept that", *addr)
+		}
+		if onNetwork && !useTLS {
+			log.Printf("tracker: WARNING sign-in over plain HTTP (-allow-plain-http): passwords cross the network readable")
+		}
+		if *operator != "" {
+			log.Printf("tracker: -user is ignored with -users: authors are the signed-in accounts")
+		}
+		h = h.WithAuth(server.AuthOptions{Accounts: accounts, SessionTTL: time.Duration(*sessionDays) * 24 * time.Hour})
+		log.Printf("tracker: sign-in ON — %d account(s) in %s", len(list), accounts.Path())
+		if *activityLog == "" {
+			*activityLog = filepath.Join(filepath.Dir(accounts.Path()), "activity.log")
+		}
+	} else if onNetwork && !*readOnly {
+		log.Printf("tracker: WARNING listening on %s with no sign-in: anyone who can reach it can change the board "+
+			"(give -users, or -read-only for a mirror)", *addr)
+	}
+	if *activityLog != "" {
+		al, err := store.OpenActivityLog(*activityLog)
+		if err != nil {
+			log.Fatalf("tracker: activity log: %v", err)
+		}
+		h = h.WithActivityLog(al)
+		log.Printf("tracker: activity log %s", al.Path())
+	}
 
 	names := make([]string, len(roots))
 	for i, r := range roots {
 		names[i] = r.Name + "=" + r.Path
 	}
-	log.Printf("tracker: workspaces=[%s] listening on http://%s", strings.Join(names, " "), *addr)
-	if err := http.ListenAndServe(*addr, h); err != nil {
+	scheme := "http"
+	if useTLS {
+		scheme = "https"
+	}
+	log.Printf("tracker: workspaces=[%s] listening on %s://%s", strings.Join(names, " "), scheme, *addr)
+	// ReadHeaderTimeout: a server on a network must not let a client hold a
+	// connection open by sending its headers one byte at a time.
+	srv := &http.Server{Addr: *addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	if useTLS {
+		err = srv.ListenAndServeTLS(*tlsCert, *tlsKey)
+	} else {
+		err = srv.ListenAndServe()
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// isLoopbackAddr reports whether a listen address is reachable only from this
+// machine. An empty host (":8787") or 0.0.0.0 listens on every interface.
+func isLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	return ip != nil && ip.IsLoopback()
 }
 
 func parseWorkspaces(spec string) ([]store.Root, error) {

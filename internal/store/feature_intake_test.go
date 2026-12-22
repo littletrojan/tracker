@@ -41,7 +41,7 @@ func TestSplittingAnIntakeFeaturePromotesItToActive(t *testing.T) {
 	if _, err := s.UpdateFeature(slug, cur.Version, FeaturePatch{State: strp("intake")}); err != nil {
 		t.Fatalf("intake must be settable: %v", err)
 	}
-	if _, err := s.Create(slug, "split out of the report", "needs-triage", "medium"); err != nil {
+	if _, err := s.Create(slug, "split out of the report", "needs-triage", "medium", "tester"); err != nil {
 		t.Fatal(err)
 	}
 	f, err2 := s.GetFeature(slug)

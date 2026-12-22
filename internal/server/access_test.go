@@ -27,7 +27,7 @@ func accessFixture(t *testing.T, a Access) (*Handler, *store.Store, string, stri
 		t.Fatal(err)
 	}
 	st := store.New([]store.Root{{Name: "ws", Path: root}})
-	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium"); err != nil {
+	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium", "tester"); err != nil {
 		t.Fatal(err)
 	}
 	return New(st, nil).WithAccess(a), st, slug, root

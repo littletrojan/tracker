@@ -56,6 +56,15 @@ catches this.
 **Server-side enforcement only.** The API is reachable directly, so a
 frontend-only check is not a check.
 
+**The author comes from the server.** `Handler.actor` decides who wrote
+something: the signed-in account when sign-in is on, else the request's `who`,
+else the operator. Never default an author to a name in code, and never trust a
+body's `who` or `by` on a board with sign-in.
+
+**Credentials never live in a workspace.** The account file and the activity
+log are named by flags and sit outside every board, because boards are
+committed and pushed.
+
 **Absence is `notExist`, never bare `os.IsNotExist`.** On Windows a file
 sitting where a directory belongs reads as "path not found", which
 `os.IsNotExist` accepts — so a broken board would read as an empty one.

@@ -297,7 +297,7 @@ func gateFixture(t *testing.T) (*Store, string) {
 		t.Fatal(err)
 	}
 	st := New([]Root{{Name: "ws", Path: root}})
-	if _, err := st.Create(slug, "a gated ticket", "ready-for-agent", "medium"); err != nil {
+	if _, err := st.Create(slug, "a gated ticket", "ready-for-agent", "medium", "tester"); err != nil {
 		t.Fatal(err)
 	}
 	return st, slug
@@ -323,7 +323,7 @@ func TestGateUsesTheWorkspacesOwnTerminalColumn(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := New([]Root{{Name: "ws", Path: root}})
-	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium"); err != nil {
+	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium", "tester"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -369,7 +369,7 @@ func TestReadableColumnsMissingTheTerminalFlagStillGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := New([]Root{{Name: "ws", Path: root}})
-	if _, err := st.Create(slug, "t", "ready-for-agent", "medium"); err != nil {
+	if _, err := st.Create(slug, "t", "ready-for-agent", "medium", "tester"); err != nil {
 		t.Fatal(err)
 	}
 	if !st.isTerminalStage("ws", TerminalStage) {

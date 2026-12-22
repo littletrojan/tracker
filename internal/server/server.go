@@ -33,6 +33,13 @@ type Handler struct {
 	// mean the safe default: no cross-origin caller, IP/localhost Hosts only.
 	origins map[string]bool
 	hosts   map[string]bool
+	// auth is nil unless the server was started with -users (auth.go).
+	auth *authState
+	// activity is the -activity-log, or nil.
+	activity *store.ActivityLog
+	// operator is the author of writes on a board WITHOUT sign-in, when the
+	// request does not say who it is from (-user, else the OS account).
+	operator string
 }
 
 // New builds the handler. staticFS is the built frontend (frontend/out); pass a
@@ -43,13 +50,17 @@ func New(s *store.Store, staticFS fs.FS) *Handler {
 
 // NewWithOptions builds the handler, optionally in read-only mirror mode.
 func NewWithOptions(s *store.Store, staticFS fs.FS, readOnly bool) *Handler {
-	h := &Handler{mux: http.NewServeMux(), store: s, readOnly: readOnly}
+	h := &Handler{mux: http.NewServeMux(), store: s, readOnly: readOnly, operator: DefaultOperator()}
 	if staticFS != nil {
 		h.static = spaFileServer(staticFS)
 	}
 
 	h.mux.HandleFunc("GET /api/health", h.health)
 	h.mux.HandleFunc("GET /api/config", h.config)
+	// Sign-in (auth.go). Registered always; each answers 404 when sign-in is off.
+	h.mux.HandleFunc("POST /api/signin", h.signin)
+	h.mux.HandleFunc("POST /api/signout", h.signout)
+	h.mux.HandleFunc("POST /api/account/password", h.changePassword)
 	h.mux.HandleFunc("GET /api/workspaces", h.listWorkspaces)
 	h.mux.HandleFunc("GET /api/columns", h.getColumns)
 	h.mux.HandleFunc("PUT /api/columns", h.setColumns)
@@ -141,12 +152,39 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Enforced by METHOD, on the server, before routing. Hiding the buttons in the
 	// UI would stop a colleague clicking; it would not stop `curl -X PATCH`, and
 	// the thing being protected is the data, not the interface.
-	if h.readOnly && r.Method != http.MethodGet && r.Method != http.MethodHead {
+	// Sign-in, when it is on (auth.go): attach the caller's identity, and refuse
+	// an anonymous or under-privileged request before it reaches a handler.
+	if h.auth != nil {
+		var ok bool
+		if r, ok = h.gate(w, r); !ok {
+			return
+		}
+	}
+	// Signing in and out, and changing a password, write the account file and
+	// never the workspace, so a read-only mirror with sign-in still allows them.
+	if h.readOnly && r.Method != http.MethodGet && r.Method != http.MethodHead && !isAccountRequest(r) {
 		writeErr(w, http.StatusForbidden,
 			errors.New("this is a read-only mirror — edit on the machine that owns the board, then push"))
 		return
 	}
+	if h.activity != nil && isWrite(r.Method) && !isAccountRequest(r) {
+		rec := &statusRecorder{ResponseWriter: w}
+		h.mux.ServeHTTP(rec, r)
+		h.record(r, store.Activity{Event: "write", User: h.actor(r, ""),
+			Method: r.Method, Path: r.URL.RequestURI(), Status: rec.status})
+		return
+	}
 	h.mux.ServeHTTP(w, r)
+}
+
+// isAccountRequest is a request about the caller's own sign-in rather than the
+// board: it logs itself, and it is allowed on a read-only mirror.
+func isAccountRequest(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/api/signin", "/api/signout", "/api/account/password":
+		return true
+	}
+	return false
 }
 
 // config tells the frontend which mode it is in. The UI needs this to stop
@@ -177,9 +215,17 @@ func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
 		// "unknown" -- never a time it made up.
 		mirror = h.store.MirrorInfo()
 	}
+	// Sign-in state, so the page knows whether to show the sign-in form and who
+	// to greet. Without sign-in, `user` is absent: the page then shows no
+	// account menu, because there is no account.
+	auth := map[string]any{"enabled": h.auth != nil}
+	if id := identityOf(r); id != nil {
+		auth["user"] = id
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"readOnly": h.readOnly,
 		"mirror":   mirror,
+		"auth":     auth,
 	})
 }
 
@@ -624,7 +670,7 @@ func (h *Handler) createFeature(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	f, err := h.store.CreateFeature(req.Workspace, req.Title, req.Pitch)
+	f, err := h.store.CreateFeature(req.Workspace, req.Title, req.Pitch, h.actor(r, ""))
 	if err != nil {
 		writeStoreErr(w, err)
 		return
@@ -642,11 +688,7 @@ func (h *Handler) addFeatureComment(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("comment text is required"))
 		return
 	}
-	who := req.Who
-	if who == "" {
-		who = "alice"
-	}
-	f, err := h.store.AppendFeatureComment(r.PathValue("slug"), who, req.Text)
+	f, err := h.store.AppendFeatureComment(r.PathValue("slug"), h.actor(r, req.Who), req.Text)
 	if err != nil {
 		writeStoreErr(w, err)
 		return
@@ -728,7 +770,7 @@ func (h *Handler) createTicket(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	t, err := h.store.Create(r.PathValue("slug"), req.Title, req.Status, req.Priority)
+	t, err := h.store.Create(r.PathValue("slug"), req.Title, req.Status, req.Priority, h.actor(r, ""))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -751,11 +793,7 @@ func (h *Handler) addComment(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, errors.New("comment text is required"))
 		return
 	}
-	who := req.Who
-	if who == "" {
-		who = "alice"
-	}
-	t, err := h.store.AppendComment(r.PathValue("slug"), r.PathValue("id"), who, req.Text)
+	t, err := h.store.AppendComment(r.PathValue("slug"), r.PathValue("id"), h.actor(r, req.Who), req.Text)
 	if err != nil {
 		writeStoreErr(w, err)
 		return
@@ -859,8 +897,9 @@ func spaFileServer(fsys fs.FS) http.Handler {
 // It reads r.RemoteAddr and DELIBERATELY ignores X-Forwarded-For and X-Real-IP.
 // Those are client-supplied, so honouring them would hand the gate to anyone who
 // can set a header. There is no reverse proxy in front of the tracker, so the
-// peer address is the real one. If one is ever added, this must be revisited
-// rather than quietly made to trust a header.
+// peer address is the real one — and a board served with sign-in terminates TLS
+// itself (-tls-cert) so that this stays true. If a proxy is ever added, this
+// must be revisited rather than quietly made to trust a header.
 func isLoopback(r *http.Request) bool {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -1039,6 +1078,11 @@ func (h *Handler) setFindingState(w http.ResponseWriter, r *http.Request) {
 	if err := decode(r, &d); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
+	}
+	// With sign-in, the person deciding is the signed-in account, whatever the
+	// form's "by" field says. Without it, the field is kept as typed.
+	if h.auth != nil {
+		d.By = h.actor(r, d.By)
 	}
 	fs, t, err := h.store.SetFindingState(r.PathValue("slug"), r.PathValue("id"), r.PathValue("fid"), d)
 	if err != nil {

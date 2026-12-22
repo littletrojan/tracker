@@ -2900,3 +2900,27 @@ textarea.body-edit { min-height: 220px; font-family: var(--mono); font-size: var
    Scoped here rather than fixed globally: a 3500px-tall record wants the
    scrollbar on the table, not one bar at the far bottom of the document. */
 .mi-body table { width: 100%; }
+
+/* ---------- sign-in (added 2026-12-22; only on a board started with -users) ---------- */
+.signin-page {
+  min-height: 100vh; display: grid; place-items: center; padding: 24px;
+  background: var(--bg);
+}
+.signin-card { display: flex; flex-direction: column; gap: 14px; }
+.signin-card h2 { margin: 0; }
+.signin-err { margin: 0; color: var(--danger); font-size: var(--fs-body); }
+.signin-foot { margin: 4px 0 0; }
+.acct { position: relative; }
+.acct-name { font-weight: 600; }
+.acct-role {
+  margin-left: 6px; font-size: var(--fs-small, 12px); color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 999px; padding: 0 6px;
+}
+.acct-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 45; min-width: 200px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.acct-menu .btn { justify-content: flex-start; }
+.acct-who { padding: 6px 10px; font-size: var(--fs-body); color: var(--text-muted); border-bottom: 1px solid var(--border); margin-bottom: 4px; }

@@ -14,13 +14,13 @@ import (
 func blockFixture(t *testing.T) (*Store, string, []Ticket) {
 	t.Helper()
 	s, _ := newTestStore(t)
-	f, err := s.CreateFeature("w", "backlog", "")
+	f, err := s.CreateFeature("w", "backlog", "", "tester")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var ts []Ticket
 	for _, title := range []string{"org 694 audit loss", "add event.outcome", "unrelated"} {
-		tk, cerr := s.Create(f.Slug, title, "needs-triage", "high")
+		tk, cerr := s.Create(f.Slug, title, "needs-triage", "high", "tester")
 		if cerr != nil {
 			t.Fatal(cerr)
 		}

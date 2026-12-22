@@ -144,7 +144,7 @@ function Detail({ feature, featureRef, ticket, columns, stageLabel, releaseOptio
   const addComment = async () => {
     if (!comment.trim()) return;
     try {
-      const t = await api.comment(feature, ticket.id, { who: "alice", text: comment });
+      const t = await api.comment(feature, ticket.id, { text: comment });
       onLocalUpdate(t); setComment(""); flash("Comment added");
     } catch (e) { flash(e.message, true); }
   };

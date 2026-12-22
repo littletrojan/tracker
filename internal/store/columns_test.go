@@ -81,11 +81,11 @@ func TestSetColumns_roundTrip(t *testing.T) {
 // column on its left — never orphan them.
 func TestSetColumns_reassignsOnDelete(t *testing.T) {
 	s, _ := newTestStore(t)
-	f, err := s.CreateFeature("w", "Demo Feature", "pitch")
+	f, err := s.CreateFeature("w", "Demo Feature", "pitch", "tester")
 	if err != nil {
 		t.Fatalf("CreateFeature: %v", err)
 	}
-	tk, err := s.Create(f.Slug, "A ticket", "needs-triage", "medium")
+	tk, err := s.Create(f.Slug, "A ticket", "needs-triage", "medium", "tester")
 	if err != nil {
 		t.Fatalf("Create: %v", err)
 	}
@@ -130,8 +130,8 @@ func TestSetColumns_reassignsOnDelete(t *testing.T) {
 // Moving a ticket into the terminal column stamps a completion date; leaving clears it.
 func TestSetColumns_terminalStampingPreserved(t *testing.T) {
 	s, _ := newTestStore(t)
-	f, _ := s.CreateFeature("w", "Stamp Feature", "")
-	tk, _ := s.Create(f.Slug, "T", "needs-triage", "medium")
+	f, _ := s.CreateFeature("w", "Stamp Feature", "", "tester")
+	tk, _ := s.Create(f.Slug, "T", "needs-triage", "medium", "tester")
 	done := "done"
 	d, err := s.Update(f.Slug, tk.ID, tk.Version, Patch{Stage: &done})
 	if err != nil {

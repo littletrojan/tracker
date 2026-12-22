@@ -22,7 +22,7 @@ func findingsFixture(t *testing.T) (http.Handler, *store.Store, string, string) 
 		t.Fatal(err)
 	}
 	st := store.New([]store.Root{{Name: "ws", Path: root}})
-	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium"); err != nil {
+	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium", "tester"); err != nil {
 		t.Fatal(err)
 	}
 	h := New(st, nil)
@@ -139,7 +139,7 @@ func TestFindings_unreviewedTicketIsEmptyNotMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := store.New([]store.Root{{Name: "ws", Path: root}})
-	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium"); err != nil {
+	if _, err := st.Create(slug, "a ticket", "ready-for-agent", "medium", "tester"); err != nil {
 		t.Fatal(err)
 	}
 	h := New(st, nil)

@@ -7,7 +7,7 @@ import {
   SortableContext, useSortable, arrayMove, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { api, ConflictError } from "../lib/api";
+import { api, ConflictError, setSession, SIGNED_OUT_EVENT } from "../lib/api";
 import {
   Badge, BackIcon, CloseIcon, ColumnsIcon, GearIcon, ShieldIcon, LayersIcon, MoonIcon, SunIcon, TagIcon, Comment, ExpandIcon, LockIcon,
   Markdown, PlusIcon, ReadingView, RefreshIcon, StatusSelect, ViewEditToggle,
@@ -34,6 +34,7 @@ import Palette from "../components/palette";
 import QueuePage from "../components/queue";
 import Detail from "../components/drawer";
 import Legend from "../components/legend";
+import { SignInPage, PasswordForm, AccountMenu } from "../components/signin";
 
 // Board columns (the stage axis) are per-workspace and editable; these are the
 // fallback used until the workspace's set loads (and for a workspace that never
@@ -53,7 +54,69 @@ function featureSig(features) {
   return features.map((f) => `${f.slug}:${f.version}:${f.state}:${f.status}:${f.total}:${f.counts?.done}`).join("|");
 }
 
-export default function Home() {
+// The sign-in gate (added 2026-12-22). On a board without sign-in it renders the
+// board straight away, exactly as before. With sign-in, the board mounts only
+// once the server says who you are, because every data request before that
+// answers 401.
+export default function App() {
+  const [gate, setGate] = useState({ phase: "loading" }); // loading | signin | password | open
+  const [notice, setNotice] = useState(null);
+
+  useEffect(() => {
+    api.config().then((c) => {
+      const auth = (c && c.auth) || { enabled: false };
+      if (!auth.enabled) { setSession(null); setGate({ phase: "open", user: null }); return; }
+      if (!auth.user) { setSession(null); setGate({ phase: "signin" }); return; }
+      setSession(auth.user);
+      setGate({ phase: auth.user.mustChange ? "password" : "open", user: auth.user });
+    }).catch(() => {
+      // As before sign-in existed: a failed config fetch never locks you out of
+      // your own board. If the board does need sign-in, the first data request
+      // answers 401 and the listener below brings the form up.
+      setGate({ phase: "open", user: null });
+    });
+  }, []);
+
+  // A 401 while the board is open means the session ended: expired, signed out
+  // in another tab, or reset on the server.
+  const phaseRef = useRef(gate.phase);
+  phaseRef.current = gate.phase;
+  useEffect(() => {
+    const ended = () => {
+      setSession(null);
+      // A wrong password on the sign-in form is a 401 too; only an OPEN board
+      // has a session to lose.
+      if (phaseRef.current !== "open") return;
+      setNotice("Your session ended. Sign in again.");
+      setGate({ phase: "signin" });
+    };
+    window.addEventListener(SIGNED_OUT_EVENT, ended);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, ended);
+  }, []);
+
+  const signedIn = (user) => {
+    setNotice(null);
+    setSession(user);
+    setGate({ phase: user.mustChange ? "password" : "open", user });
+  };
+
+  if (gate.phase === "loading") return null;
+  if (gate.phase === "signin") return <SignInPage notice={notice} onSignedIn={signedIn} />;
+  if (gate.phase === "password") {
+    return (
+      <div className="signin-page">
+        <PasswordForm forced user={gate.user} onDone={signedIn} />
+      </div>
+    );
+  }
+  return (
+    <Home account={gate.user}
+      onSignedOut={() => { setSession(null); setNotice(null); setGate({ phase: "signin" }); }}
+      onAccount={signedIn} />
+  );
+}
+
+function Home({ account = null, onSignedOut, onAccount }) {
   const [workspaces, setWorkspaces] = useState([]);
   const [workspace, setWorkspace] = useState(null);
   const [columns, setColumns] = useState(DEFAULT_COLUMNS);
@@ -201,7 +264,10 @@ export default function Home() {
   const routeReady = useRef(false);
 
   const [ro, setRo] = useState({ readOnly: false, mirror: {} });
-  const readOnly = ro.readOnly;
+  // A viewer account sees the board the way a mirror is seen: the server
+  // refuses its writes, so the page stops offering them. ro.readOnly alone
+  // still means "this is a mirror" (the badge).
+  const readOnly = ro.readOnly || account?.role === "viewer";
   // applyRoute runs from a popstate listener with a stable identity, so it
   // reads the flag through a ref rather than closing over a stale value.
   const roRef = useRef(false);
@@ -869,7 +935,7 @@ export default function Home() {
         <div className="viewtoggle" role="tablist" aria-label="View">
           <button role="tab" aria-selected={view === "queue"}
             className={view === "queue" ? "on" : ""}
-            onClick={() => { setSelected(null); setSelectedFeature(null); setView("queue"); }}>Alice&apos;s task queue</button>
+            onClick={() => { setSelected(null); setSelectedFeature(null); setView("queue"); }}>Task queue</button>
           <button role="tab" aria-selected={view === "features"}
             className={view === "features" ? "on" : ""}
             onClick={() => { setSelected(null); setView("features"); }}>Features</button>
@@ -945,7 +1011,8 @@ export default function Home() {
         {!readOnly && view === "board" && (
           <button className="btn btn-primary" disabled={!feature} onClick={() => setCreating(true)}><PlusIcon /> New ticket</button>
         )}
-        {readOnly && <MirrorBadge mirror={ro.mirror} />}
+        {ro.readOnly && <MirrorBadge mirror={ro.mirror} />}
+        {account && <AccountMenu user={account} onSignedOut={onSignedOut} onUser={onAccount} />}
       </header>
 
       {/* Context bar: everything that only makes sense for the board — which feature

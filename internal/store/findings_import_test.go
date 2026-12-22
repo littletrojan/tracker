@@ -260,7 +260,7 @@ func TestShipped_releaseKeysDoNotLeakBetweenWorkspaces(t *testing.T) {
 	for _, ws := range []string{"a", "b"} {
 		_ = ws
 	}
-	tk, err := st.Create("feat", "a ticket", "ready-for-agent", "medium")
+	tk, err := st.Create("feat", "a ticket", "ready-for-agent", "medium", "tester")
 	if err != nil {
 		t.Fatal(err)
 	}

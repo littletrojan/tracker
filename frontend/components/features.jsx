@@ -277,7 +277,7 @@ export function FeatureDetail({ slug, onClose, onPatch, flash, onOpenBoard, read
   const addComment = async () => {
     if (!comment.trim()) return;
     try {
-      const updated = await api.featureComment(f.slug, { who: "alice", text: comment });
+      const updated = await api.featureComment(f.slug, { text: comment });
       setF(updated); setBody(bodyWithoutComments(updated.body)); setComment(""); flash("Comment added");
     } catch (e) { flash(e.message, true); }
   };

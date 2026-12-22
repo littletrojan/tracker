@@ -52,8 +52,8 @@ func TestReleasesView_joinAndAlso(t *testing.T) {
 	s.CreateRelease("w", Release{Product: "agent-3.x", Version: "3.2.0.5", Status: "released", Date: "2026-09-10"})
 	s.CreateRelease("w", Release{Product: "agent-4.x", Version: "4.1.0.2", Status: "planned", Date: "2026-09-20"})
 
-	f, _ := s.CreateFeature("w", "Heartbeat perf", "")
-	tk, _ := s.Create(f.Slug, "proc scan", "needs-triage", "high")
+	f, _ := s.CreateFeature("w", "Heartbeat perf", "", "tester")
+	tk, _ := s.Create(f.Slug, "proc scan", "needs-triage", "high", "tester")
 	done := "done"
 	// ship it in BOTH lines + mark done
 	rels := []string{"agent-3.x@3.2.0.5", "agent-4.x@4.1.0.2"}

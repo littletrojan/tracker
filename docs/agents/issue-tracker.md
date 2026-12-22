@@ -843,9 +843,82 @@ corrupt `perf.json` IS a 400. A corrupt file in `perf-history/` is neither — i
 `historyDates` and is left out of `history`, so a trend is visibly short rather than quietly
 wrong, and one bad dated file cannot take the page down.
 
+### Sign-in and authorship (added 2026-12-22)
+
+**Decided 2026-12-22 by the owner:** the board is deployed as an intranet server
+for more than one person, so it signs people in. Sign-in is **off** unless the
+server is started with `-users <file>`; a board without it behaves exactly as
+before, and nothing below applies.
+
+**The account file** is JSON, named by `-users`, and lives **outside every
+workspace** (a board is committed; this holds password hashes):
+
+```json
+{ "accounts": [
+  { "name": "cipher", "display": "Cipher", "role": "editor",
+    "password": "pbkdf2-sha256$600000$<salt>$<key>", "created": "2026-12-22" },
+  { "name": "claude", "role": "editor",
+    "tokens": [{ "id": "1a2b3c4d", "label": "agent", "hash": "sha256:<hex>", "created": "2026-12-22" }],
+    "created": "2026-12-22" }
+] }
+```
+
+| key | absent means |
+|---|---|
+| `role` | **refused** — `editor` or `viewer` must be written; either default would be a guess about someone's access |
+| `display` | the name is shown |
+| `password` | no password sign-in (a token-only agent) |
+| `mustChange` | false. Set by `tracker users add`/`reset`, whose passwords are generated: until changed, the API answers only the password change |
+| `tokens` | none |
+| `disabled` | false |
+| `validAfter` | every session valid. A reset, disable or password change moves it forward, which ends every session issued before it |
+
+Names are `^[a-z0-9][a-z0-9._-]{0,31}$`: lower case, so `Cipher` and `cipher`
+cannot be two people, and no colon, because a name is the author on a comment line.
+
+**API.** `POST /api/signin {name, password}` sets an HttpOnly, SameSite=Lax
+cookie (Secure over TLS). `POST /api/signout`. `POST /api/account/password
+{current, next}` (at least 10 characters) signs the account out everywhere else.
+`GET /api/config` carries `auth: {enabled, user?}`. A script or agent sends
+`Authorization: Bearer <token>` instead of a cookie.
+
+| refusal | when |
+|---|---|
+| **401** | an `/api` request other than health, config, sign-in, sign-out without a valid session or token; a wrong name or password (the same words for both) |
+| **403** | a viewer writing; anyone writing before changing a one-time password |
+| **429** | sign-in for a name or address locked after five failures (1, 2, 4, 8, then 16 minutes); carries `Retry-After` |
+| **503** | the account file cannot be read — sign-in fails closed |
+
+**Authorship.** Every author the server writes — a comment's `who`, the first
+comment on a new ticket or feature, a finding decision's `by` — comes from
+`Handler.actor`: the signed-in account with sign-in (a body's `who`/`by` is
+ignored), otherwise the body's value, otherwise the operator (`-user`, else the
+OS account). The store refuses an empty author or one holding a colon or a line
+break, rather than filling one in. **Gate `by` (`human`/`agent`/`tool`) is a
+kind, not a person, and is unchanged.**
+
+**The read-only mirror** still refuses every write to the workspace; signing in
+and out and changing a password write only the account file, so a mirror with
+`-users` allows them.
+
+**Activity log.** JSON lines (`time`, `event`, `user`, `method`, `path`,
+`status`, `remote`) for `signin`, `signin-refused`, `signout`, `password` and
+every `write`. Reads are not logged. Default `activity.log` beside the account
+file; `-activity-log` moves it, and also turns it on without sign-in.
+
+**Where it shows:** the sign-in page (before the board loads), the account menu
+in the header (name, role, change password, sign out). A viewer's page offers no
+write controls. The finding-decision form drops its "who" box when signed in,
+because the server would discard what was typed.
+
+**The task queue is unchanged by sign-in.** Every section is still a field on
+the ticket, printed next to its name; "Waiting on a person" is `status:
+ready-for-human`, whoever is reading. Per-person queues need a field naming the
+person on the ticket.
+
 ### Who may call the API from a browser (added 2026-12-01, F27-01)
 
-**The board has no login, and until 2026-12-01 it also answered every origin with `Access-Control-Allow-Origin: *`.** So any web page open in a browser that could reach a board could read it and write to it, including posting a code-review verdict, because a browser on this PC is a loopback caller. Three server-side checks, in `internal/server/access.go`:
+**The board had no login (sign-in is optional since 2026-12-22, above), and until 2026-12-01 it also answered every origin with `Access-Control-Allow-Origin: *`.** So any web page open in a browser that could reach a board could read it and write to it, including posting a code-review verdict, because a browser on this PC is a loopback caller. Three server-side checks, in `internal/server/access.go`:
 
 | check | rule | refusal |
 |---|---|---|
@@ -886,7 +959,7 @@ showing everything with equal weight, which is the same as showing nothing.
 |---|---|
 | **card** | at most three signals: id + title, whose move, and ONE risk badge in words (`lib/board.js riskBadge`). A fourth signal displaces one of those three; say which |
 | **drawer** | everything about one ticket — the default home for a new field |
-| **Alice's task queue** | only if it answers "is this waiting on me", and then as its own section with its rule printed next to it |
+| **the task queue** | only if it answers "is this waiting on me", and then as its own section with its rule printed next to it |
 | **release page** | only if it answers "is this release ready" |
 | **Code review** | only if it is about a review or a finding |
 

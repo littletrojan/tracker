@@ -154,6 +154,10 @@ func (s *Store) UpdateFeature(slug, expectVersion string, p FeaturePatch) (Featu
 
 // AppendFeatureComment adds a dated line under the spec's ## Comments heading.
 func (s *Store) AppendFeatureComment(slug, who, text string) (Feature, error) {
+	who, err := commentAuthor(who)
+	if err != nil {
+		return Feature{}, err
+	}
 	dir, workspace, err := s.resolveFeature(slug)
 	if err != nil {
 		return Feature{}, err
@@ -174,11 +178,16 @@ func (s *Store) AppendFeatureComment(slug, who, text string) (Feature, error) {
 }
 
 // CreateFeature writes a new .scratch/<slug>/spec.md in the named workspace and
-// returns it in the `proposed` state. It deliberately does NOT create issues/ —
-// the absence of that directory is what marks an idea as not-yet-committed work.
-func (s *Store) CreateFeature(workspace, title, pitch string) (Feature, error) {
+// returns it in the `proposed` state, with `who` as the proposer. It
+// deliberately does NOT create issues/ — the absence of that directory is what
+// marks an idea as not-yet-committed work.
+func (s *Store) CreateFeature(workspace, title, pitch, who string) (Feature, error) {
 	if title = strings.TrimSpace(title); title == "" {
 		return Feature{}, fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	who, err := commentAuthor(who)
+	if err != nil {
+		return Feature{}, err
 	}
 	root := s.roots[0]
 	if workspace != "" {
@@ -210,7 +219,7 @@ func (s *Store) CreateFeature(workspace, title, pitch string) (Feature, error) {
 		body += "_One paragraph: what is the problem, and why might it be worth solving?_\n"
 	}
 	body += "\n## Decision\n\n_How did we decide whether to build this? Record it here before moving the card to Accepted or Declined._\n"
-	body += "\n## Comments\n- " + now() + " alice: proposed\n"
+	body += "\n## Comments\n- " + now() + " " + who + ": proposed\n"
 
 	f := Feature{
 		Slug:      slug,

@@ -18,7 +18,7 @@
 // Findings and Ticket read the workspace sidecars, so they work identically on
 // the mirror — which is the reason the findings live in the workspace at all.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api } from "../lib/api";
+import { api, currentUser } from "../lib/api";
 import { attribution, qualifiedRef, refIsQualified, splitByBoard, elsewhereWords } from "../lib/review";
 
 const STATES = ["open", "fixed", "accepted", "false-positive"];
@@ -284,9 +284,15 @@ function ResolveForm({ finding, onApply, onCancel, busy }) {
         <input className="cr-in cr-in-wide" placeholder="why — one line, it goes on the ticket too"
           value={reason} onChange={(e) => setReason(e.target.value)} />
       )}
-      {state !== "open" && (
+      {/* With sign-in the server records the signed-in account and ignores a
+          typed name, so the field is not offered — a box whose contents are
+          thrown away would tell you something was recorded that was not. */}
+      {state !== "open" && !currentUser() && (
         <input className="cr-in cr-in-sm" placeholder="who" value={by}
           onChange={(e) => setBy(e.target.value)} />
+      )}
+      {state !== "open" && currentUser() && (
+        <span className="rv-dim">as {currentUser().name}</span>
       )}
       <button className="btn btn-primary btn-sm" disabled={busy}
         onClick={async () => {

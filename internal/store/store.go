@@ -690,9 +690,29 @@ func (s *Store) setStageRank(slug, path, stage string, rank int) error {
 	return err
 }
 
+// commentAuthor checks the name written before a comment's colon. A comment
+// line is `- <date> <who>: <text>`, so a name holding a colon or a line break
+// would move the boundary and attribute the comment to somebody else. It is
+// required: the board used to fill a missing author with one hard-coded name,
+// which is how every comment came to be signed by a person who was not there.
+func commentAuthor(who string) (string, error) {
+	who = strings.TrimSpace(who)
+	if who == "" {
+		return "", fmt.Errorf("%w: an author is required", ErrInvalid)
+	}
+	if strings.ContainsAny(who, ":\r\n") || len(who) > 64 {
+		return "", fmt.Errorf("%w: author %q must be one line of at most 64 characters with no colon", ErrInvalid, who)
+	}
+	return who, nil
+}
+
 // AppendComment adds a dated line under the ## Comments heading. It is additive
 // and re-reads current disk content under lock, so it never needs a version token.
 func (s *Store) AppendComment(slug, id, who, text string) (Ticket, error) {
+	who, err := commentAuthor(who)
+	if err != nil {
+		return Ticket{}, err
+	}
 	path, err := s.pathForID(slug, id)
 	if err != nil {
 		return Ticket{}, err
@@ -713,10 +733,14 @@ func (s *Store) AppendComment(slug, id, who, text string) (Ticket, error) {
 }
 
 // Create writes a new ticket with the next available id, at the end of the todo
-// column (highest rank + 1).
-func (s *Store) Create(slug, title, status, priority string) (Ticket, error) {
+// column (highest rank + 1). `who` is written as the ticket's first comment.
+func (s *Store) Create(slug, title, status, priority, who string) (Ticket, error) {
 	if title = strings.TrimSpace(title); title == "" {
 		return Ticket{}, fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	who, err := commentAuthor(who)
+	if err != nil {
+		return Ticket{}, err
 	}
 	if status == "" {
 		status = "needs-triage"
@@ -765,7 +789,7 @@ func (s *Store) Create(slug, title, status, priority string) (Ticket, error) {
 		Created:   now(),
 		Updated:   now(),
 		Feature:   slug,
-		Body:      "## What to build\n\n\n## Acceptance\n- [ ] \n\n## Comments\n- " + now() + " alice: created ticket\n",
+		Body:      "## What to build\n\n\n## Acceptance\n- [ ] \n\n## Comments\n- " + now() + " " + who + ": created ticket\n",
 	}
 	path := filepath.Join(issues, id+"-"+slugify(title)+".md")
 	created, err := func() (Ticket, error) {
