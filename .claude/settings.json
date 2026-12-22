@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd *)",
+      "Bash(npm run build)",
+      "Bash(npm install *)",
+      "Bash(npm audit *)",
+      "Bash(npm ping)",
+      "Bash(~/sdk/go1.26.5/bin/go build *)",
+      "Bash(~/sdk/go1.26.5/bin/go test *)",
+      "Bash(~/sdk/go1.26.5/bin/go vet *)",
+      "Bash(~/sdk/go1.26.5/bin/go version)",
+      "Bash(curl -s 127.0.0.1:8787/*)",
+      "Bash(curl -s -m 3 127.0.0.1:8787/*)",
+      "Bash(ls *)",
+      "Bash(grep *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(file *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(sudo *)",
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(npm publish *)"
+    ]
+  }
+}

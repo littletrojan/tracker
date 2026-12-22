@@ -1,0 +1,15 @@
+# Build output
+/tracker
+/dist/
+frontend/node_modules/
+frontend/out/
+frontend/.next/
+
+# Board data. A board lives OUTSIDE the repo — point --workspaces at it.
+# Never commit one: it is the thing most likely to carry private content.
+/.scratch/
+
+# Local environment
+.env
+*.key
+*.pem
