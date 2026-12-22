@@ -6,7 +6,7 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start",
-    "test": "node --test lib/"
+    "test": "node --test lib/*.test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

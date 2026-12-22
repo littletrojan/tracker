@@ -1,4 +1,4 @@
-// Run with: npm test (node --test lib/)
+// Run with: npm test (node --test lib/*.test.mjs)
 
 import test from "node:test";
 import assert from "node:assert/strict";

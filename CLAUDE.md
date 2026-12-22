@@ -32,7 +32,7 @@ Run all three, and report what actually happened rather than what you expected:
 
 ```bash
 go test ./... && go vet ./...
-cd frontend && node --test lib/
+cd frontend && npm test
 AUDIT_ROOT=/path/to/board go test ./internal/store/ -run Audit -count=1
 ```
 

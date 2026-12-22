@@ -18,7 +18,7 @@ That error means "you did not build the frontend", not "the embed is broken".
 
 ```bash
 go test ./...                    # Go
-cd frontend && node --test lib/  # frontend — 375 tests at the time of writing
+cd frontend && npm test          # frontend — 375 tests at the time of writing
 go vet ./...
 ```
 

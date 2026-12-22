@@ -1,7 +1,7 @@
 // Reading what a version costs on the endpoints in the field (F28-04).
 //
 // Pure, and in lib/ because lib/ is the only place this frontend has tests
-// (`npm test` = `node --test lib/`). Every judgement a reader could be misled by
+// (`npm test` = `node --test lib/*.test.mjs`). Every judgement a reader could be misled by
 // is made here, under test; the component arranges them.
 //
 // THE RULE THIS FILE KEEPS, and it is the whole reason it exists: a zero is a

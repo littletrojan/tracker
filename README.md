@@ -32,7 +32,7 @@ cd frontend && npm ci && npm run build && cd ..
 
 # 2. Build and run, pointing at a board directory.
 CGO_ENABLED=0 go build -o tracker .
-./tracker --workspaces "mine=/path/to/board" --listen 127.0.0.1:8787
+./tracker --workspaces "mine=/path/to/board" --addr 127.0.0.1:8787
 ```
 
 Open `http://127.0.0.1:8787`. A board directory starts empty; the server
@@ -108,7 +108,7 @@ check — the API is reachable directly.
 
 ```bash
 go test ./...                              # Go
-cd frontend && node --test lib/            # frontend
+cd frontend && npm test                    # frontend
 AUDIT_ROOT=/path/to/board go test ./internal/store/ -run Audit -count=1 -v
 ```
 

@@ -1,7 +1,7 @@
 // Reading a release's performance records (F28-02).
 //
 // Everything here is pure, and it lives in lib/ because lib/ is the only place
-// this frontend has tests (`npm test` = `node --test lib/`). The page component
+// this frontend has tests (`npm test` = `node --test lib/*.test.mjs`). The page component
 // stays presentational: every judgement a reader could be misled by — which
 // record speaks for a release, whether it belongs in the trend, what an absent
 // commit means, which metric leads a summary — is decided here, under test.
